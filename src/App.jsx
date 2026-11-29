@@ -65,6 +65,7 @@ const regions = {
       home: "Inicio",
       menu: "Menú",
       honey: "Nuestra miel",
+      pedidos: "Pedidos",
       melodisa: "Melodisa",
       about: "Nosotros",
       visit: "Visítanos",
@@ -398,6 +399,7 @@ function Header({ route, navigate }) {
     ["home", ""],
     ["menu", "menu"],
     ["honey", "honey"],
+    ...(route.region === "mx" ? [["pedidos", "pedidos"]] : []),
     ["melodisa", "melodisa"],
     ["about", "about"],
     ["visit", "visit"],
@@ -497,6 +499,8 @@ function Footer({ region, navigate }) {
         >
           {copy.nav.honey}
         </AppLink>
+
+        {region === "mx" && <AppLink to="/mx/pedidos" navigate={navigate}>Pedidos</AppLink>}
 
         <AppLink
           to={routePath(region, "melodisa")}
@@ -980,7 +984,89 @@ function HoneyPage({ region, navigate }) {
           >
             {isMexico ? "Recibir novedades" : "Get updates"}
           </Button>
+          {isMexico && <Button to="/mx/pedidos" navigate={navigate} secondary>Haz tu pedido</Button>}
         </div>
+      </section>
+    </main>
+  );
+}
+
+function PedidosPage() {
+  const endpoint = import.meta.env.VITE_BENDITOS_MX_ORDER_ENDPOINT;
+  const [status, setStatus] = useState("idle");
+  const [error, setError] = useState("");
+  const [honey, setHoney] = useState("0");
+  const [jam, setJam] = useState("0");
+  const total = Number(honey) + Number(jam);
+
+  async function submit(event) {
+    event.preventDefault();
+    if (!endpoint || status === "sending" || total < 1) return;
+    const data = new FormData(event.currentTarget);
+    data.set("region", "Mexicali");
+    data.set("_subject", "Nuevo pedido de miel y mermeladas | Benditos MX");
+    setStatus("sending");
+    setError("");
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        body: data,
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) throw new Error("Order submission failed");
+      setStatus("success");
+    } catch {
+      setStatus("idle");
+      setError("No pudimos enviar tu solicitud. Intenta nuevamente en unos momentos.");
+    }
+  }
+
+  return (
+    <main>
+      <PageHero eyebrow="Benditos México · Miel y sabores"
+        title="Miel y mermeladas"
+        copy="Un poquito de México en cada frasco. Solicita tus productos favoritos y nos pondremos en contacto para confirmar tu pedido."
+        src={honeyTable} label="Miel mexicana y panal" />
+      <section className="contact section">
+        <div className="contact__intro">
+          <p className="eyebrow">Pedidos · Mexicali</p>
+          <h2>De la colmena a tu mesa.</h2>
+          <p>Elige la cantidad de frascos que te interesan. Te confirmaremos los sabores, tamaños, precios en pesos mexicanos y opciones de entrega o recolección antes de que realices el pago.</p>
+          <ImagePanel src={honeycombCloseup} label="Detalle de panal de miel" />
+        </div>
+        {status === "success" ? (
+          <div role="status"><h2>¡Gracias por tu pedido!</h2><p>Recibimos tu solicitud. Te contactaremos para confirmar disponibilidad, precio y entrega.</p><button className="button" type="button" onClick={() => {setHoney("0");setJam("0");setStatus("idle");}}>Hacer otro pedido</button></div>
+        ) : (
+          <form className="contact-form" onSubmit={submit}>
+            <p className="eyebrow">01 · Tu pedido</p>
+            <label>Frascos de miel
+              <input type="number" name="frascos_miel" min="0" max="100" step="1" value={honey} onChange={e => setHoney(e.target.value)} required />
+            </label>
+            <label>Frascos de mermelada
+              <input type="number" name="frascos_mermelada" min="0" max="100" step="1" value={jam} onChange={e => setJam(e.target.value)} required />
+            </label>
+            <label>Sabores, tamaños o indicaciones (opcional)
+              <textarea name="preferencias" rows="3" maxLength="500" placeholder="Cuéntanos qué te gustaría pedir." />
+            </label>
+            <p aria-live="polite"><strong>Total: {total || 0} frascos</strong> · Precio por confirmar</p>
+            <p className="eyebrow">02 · Tus datos</p>
+            <label>Nombre completo<input name="nombre" autoComplete="name" maxLength="120" required /></label>
+            <label>Correo electrónico<input name="email" type="email" autoComplete="email" maxLength="254" required /></label>
+            <label>Teléfono / WhatsApp<input name="telefono" type="tel" autoComplete="tel" maxLength="40" required /></label>
+            <label>Entrega o recolección
+              <select name="entrega" required defaultValue="" style={{font:"inherit",padding:"12px",background:"transparent",color:"inherit",border:"1px solid var(--line)"}}>
+                <option value="" disabled>Selecciona una opción</option>
+                <option value="Entrega">Entrega a domicilio (por confirmar)</option>
+                <option value="Recolección">Recolección (por confirmar)</option>
+                <option value="Por acordar">Por acordar</option>
+              </select>
+            </label>
+            <p>Usaremos tus datos únicamente para atender esta solicitud y coordinar tu pedido. No se realiza ningún cobro en esta página.</p>
+            {!endpoint && <p role="status">Los pedidos en línea estarán disponibles próximamente.</p>}
+            {error && <p role="alert">{error}</p>}
+            <button type="submit" className="button" disabled={!endpoint || total < 1 || status === "sending"}>{status === "sending" ? "Enviando…" : "Enviar pedido"}</button>
+          </form>
+        )}
       </section>
     </main>
   );
@@ -1474,6 +1560,7 @@ export default function App() {
       />
     ),
     "/contact": <ContactPage region={route.region} />,
+    ...(route.region === "mx" ? { "/pedidos": <PedidosPage /> } : {}),
   };
 
   return (
